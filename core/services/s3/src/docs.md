@@ -10,11 +10,24 @@ Depending on its configuration and the backing system, this service can expose:
 - [x] list
 - [x] copy
 - [x] restore
+- [x] tagging
 - [ ] rename
 - [x] presign
 
 Inspect the effective capability set with [`opendal_core::Operator::info`] and
 [`opendal_core::OperatorInfo::capability`] after building an operator.
+
+## Object tagging
+
+S3 supports object tagging (not on S3 Express One Zone directory buckets).
+Attach tags at write time through [`opendal_core::Operator::write_with`]'s
+`.tagging(...)` (the `x-amz-tagging` header), or manage the tags of existing
+objects with [`opendal_core::Operator::get_tagging`],
+[`opendal_core::Operator::set_tagging`], and
+[`opendal_core::Operator::delete_tagging`].
+
+Tags are not part of the metadata returned by stat; read them with
+[`opendal_core::Operator::get_tagging`].
 
 ## Object restoration
 

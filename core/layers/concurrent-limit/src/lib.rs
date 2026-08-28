@@ -319,6 +319,36 @@ where
         self.inner.restore(ctx, path, args).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.get_tagging(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.set_tagging(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.delete_tagging(ctx, path, args).await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         let _permit = self.semaphore.acquire().await;
         self.inner.stat(ctx, path, args).await

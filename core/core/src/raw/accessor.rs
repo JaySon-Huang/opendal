@@ -250,6 +250,67 @@ pub trait Service: Send + Sync + Debug + Unpin + 'static {
         )))
     }
 
+    /// Invoke the `get_tagging` operation on the specified path.
+    ///
+    /// Requires [`Capability::tagging`].
+    ///
+    /// # Behavior
+    ///
+    /// - `path` is a normalized file path.
+    /// - Returns the tags of the object as a key-value map.
+    /// - An object without tags yields an empty map.
+    fn get_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpGetTagging,
+    ) -> impl Future<Output = Result<RpGetTagging>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
+    /// Invoke the `set_tagging` operation on the specified path.
+    ///
+    /// Requires [`Capability::tagging`].
+    ///
+    /// # Behavior
+    ///
+    /// - `path` is a normalized file path.
+    /// - Replaces the entire tag set of the object with the given tags.
+    fn set_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpSetTagging,
+    ) -> impl Future<Output = Result<RpSetTagging>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
+    /// Invoke the `delete_tagging` operation on the specified path.
+    ///
+    /// Requires [`Capability::tagging`].
+    ///
+    /// # Behavior
+    ///
+    /// - `path` is a normalized file path.
+    /// - Removes all tags from the object.
+    fn delete_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpDeleteTagging,
+    ) -> impl Future<Output = Result<RpDeleteTagging>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
     /// Invoke the `presign` operation on the specified path.
     ///
     /// Requires [`Capability::presign`] and the matching presign operation
@@ -338,6 +399,30 @@ pub trait ServiceDyn: Send + Sync + Debug + Unpin + 'static {
         path: &'a str,
         args: OpRestore,
     ) -> BoxedFuture<'a, Result<RpRestore>>;
+
+    /// Dyn version of [`Service::get_tagging`].
+    fn get_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpGetTagging,
+    ) -> BoxedFuture<'a, Result<RpGetTagging>>;
+
+    /// Dyn version of [`Service::set_tagging`].
+    fn set_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpSetTagging,
+    ) -> BoxedFuture<'a, Result<RpSetTagging>>;
+
+    /// Dyn version of [`Service::delete_tagging`].
+    fn delete_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpDeleteTagging,
+    ) -> BoxedFuture<'a, Result<RpDeleteTagging>>;
 
     /// Dyn version of [`Service::presign`].
     fn presign_dyn<'a>(
@@ -438,6 +523,33 @@ impl<S: Service + ?Sized> ServiceDyn for S {
         Box::pin(self.restore(ctx, path, args))
     }
 
+    fn get_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpGetTagging,
+    ) -> BoxedFuture<'a, Result<RpGetTagging>> {
+        Box::pin(self.get_tagging(ctx, path, args))
+    }
+
+    fn set_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpSetTagging,
+    ) -> BoxedFuture<'a, Result<RpSetTagging>> {
+        Box::pin(self.set_tagging(ctx, path, args))
+    }
+
+    fn delete_tagging_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        path: &'a str,
+        args: OpDeleteTagging,
+    ) -> BoxedFuture<'a, Result<RpDeleteTagging>> {
+        Box::pin(self.delete_tagging(ctx, path, args))
+    }
+
     fn presign_dyn<'a>(
         &'a self,
         ctx: &'a OperationContext,
@@ -520,6 +632,33 @@ impl<T: ServiceDyn + ?Sized> Service for Arc<T> {
         args: OpRestore,
     ) -> Result<RpRestore> {
         self.as_ref().restore_dyn(ctx, path, args).await
+    }
+
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        self.as_ref().get_tagging_dyn(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        self.as_ref().set_tagging_dyn(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        self.as_ref().delete_tagging_dyn(ctx, path, args).await
     }
 
     async fn presign(

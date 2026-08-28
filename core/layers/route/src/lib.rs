@@ -271,6 +271,44 @@ impl Service for RouteAccessor {
         }
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        match self.select(path) {
+            RouteSelected::Default(srv) => srv.get_tagging(ctx, path, args).await,
+            RouteSelected::Target(target) => target.srv.get_tagging(&target.ctx, path, args).await,
+        }
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        match self.select(path) {
+            RouteSelected::Default(srv) => srv.set_tagging(ctx, path, args).await,
+            RouteSelected::Target(target) => target.srv.set_tagging(&target.ctx, path, args).await,
+        }
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        match self.select(path) {
+            RouteSelected::Default(srv) => srv.delete_tagging(ctx, path, args).await,
+            RouteSelected::Target(target) => {
+                target.srv.delete_tagging(&target.ctx, path, args).await
+            }
+        }
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         match self.select(path) {
             RouteSelected::Default(srv) => srv.stat(ctx, path, args).await,

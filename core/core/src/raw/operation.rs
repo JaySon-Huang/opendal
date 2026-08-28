@@ -43,6 +43,12 @@ pub enum Operation {
     Rename,
     /// Operation to restore a file.
     Restore,
+    /// Operation to get the tagging of a file.
+    GetTagging,
+    /// Operation to set the tagging of a file.
+    SetTagging,
+    /// Operation to delete the tagging of a file.
+    DeleteTagging,
     /// Operation to stat a file or a directory.
     Stat,
     /// Operation to delete files.
@@ -76,6 +82,9 @@ impl From<Operation> for &'static str {
             Operation::Copy => "copy",
             Operation::Rename => "rename",
             Operation::Restore => "restore",
+            Operation::GetTagging => "get_tagging",
+            Operation::SetTagging => "set_tagging",
+            Operation::DeleteTagging => "delete_tagging",
             Operation::Stat => "stat",
             Operation::Delete => "delete",
             Operation::List => "list",

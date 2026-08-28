@@ -284,6 +284,7 @@ impl Service for FoyerService {
         capability.restore = false;
         capability.restore_with_version = false;
         capability.restore_with_if_not_exists = false;
+        capability.tagging = false;
         capability
     }
 
@@ -356,6 +357,42 @@ impl Service for FoyerService {
         Err(
             Error::new(ErrorKind::Unsupported, "operation is not supported")
                 .with_operation(Operation::Restore),
+        )
+    }
+
+    async fn get_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::GetTagging),
+        )
+    }
+
+    async fn set_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::SetTagging),
+        )
+    }
+
+    async fn delete_tagging(
+        &self,
+        _ctx: &OperationContext,
+        _path: &str,
+        _args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::DeleteTagging),
         )
     }
 

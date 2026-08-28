@@ -1079,6 +1079,7 @@ impl Builder for S3Builder {
                     write_with_if_match: true,
                     write_with_if_not_exists: true,
                     write_with_user_metadata: true,
+                    write_with_tagging: !is_s3_express,
 
                     // The min multipart size of S3 is 5 MiB.
                     //
@@ -1127,6 +1128,8 @@ impl Builder for S3Builder {
                     restore: !is_s3_express,
                     restore_with_version: !is_s3_express,
                     restore_with_if_not_exists: !is_s3_express,
+
+                    tagging: !is_s3_express,
 
                     list: true,
                     list_with_limit: true,
@@ -1426,6 +1429,70 @@ impl Service for S3Backend {
             parts.uri,
             parts.headers,
         )))
+    }
+
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        _args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let resp = self.core.s3_get_object_tagging(ctx, path).await?;
+        if resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("GetObjectTagging")),
+                resp,
+            ));
+        }
+
+        let output: Tagging = quick_xml::de::from_reader(resp.into_body().reader())
+            .map_err(new_xml_deserialize_error)
+            .map_err(Error::set_temporary)?;
+
+        Ok(RpGetTagging::new(HashMap::from_iter(
+            output
+                .tag_set
+                .tag
+                .into_iter()
+                .map(|tag| (tag.key, tag.value)),
+        )))
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let resp = self
+            .core
+            .s3_put_object_tagging(ctx, path, args.tags())
+            .await?;
+        if resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("PutObjectTagging")),
+                resp,
+            ));
+        }
+
+        Ok(RpSetTagging::new())
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        _args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let resp = self.core.s3_delete_object_tagging(ctx, path).await?;
+        if resp.status() != StatusCode::NO_CONTENT && resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("DeleteObjectTagging")),
+                resp,
+            ));
+        }
+
+        Ok(RpDeleteTagging::new())
     }
 }
 #[cfg(test)]

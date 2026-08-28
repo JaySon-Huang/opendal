@@ -33,6 +33,9 @@ const LABEL_CREATE_DIR: &str = "opendal.create_dir";
 const LABEL_READ: &str = "opendal.read";
 const LABEL_RENAME: &str = "opendal.rename";
 const LABEL_RESTORE: &str = "opendal.restore";
+const LABEL_GET_TAGGING: &str = "opendal.get_tagging";
+const LABEL_SET_TAGGING: &str = "opendal.set_tagging";
+const LABEL_DELETE_TAGGING: &str = "opendal.delete_tagging";
 const LABEL_STAT: &str = "opendal.stat";
 const LABEL_PRESIGN: &str = "opendal.presign";
 
@@ -172,6 +175,37 @@ impl Service for HotpathAccessor {
         args: OpRestore,
     ) -> Result<RpRestore> {
         hotpath::measure_async(LABEL_RESTORE, self.inner.restore(ctx, path, args)).await
+    }
+
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        hotpath::measure_async(LABEL_GET_TAGGING, self.inner.get_tagging(ctx, path, args)).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        hotpath::measure_async(LABEL_SET_TAGGING, self.inner.set_tagging(ctx, path, args)).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        hotpath::measure_async(
+            LABEL_DELETE_TAGGING,
+            self.inner.delete_tagging(ctx, path, args),
+        )
+        .await
     }
 
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {

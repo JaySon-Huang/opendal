@@ -15,9 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::Arc;
 
+use bytes::Buf;
 use http::StatusCode;
 use http::Uri;
 use log::debug;
@@ -262,10 +264,13 @@ impl Builder for CosBuilder {
                 Some(usize::MAX)
             },
             write_with_user_metadata: true,
+            write_with_tagging: true,
 
             delete: true,
             delete_with_version: true,
             copy: true,
+
+            tagging: true,
 
             list: true,
             list_with_recursive: true,
@@ -498,6 +503,70 @@ impl Service for CosBackend {
             parts.uri,
             parts.headers,
         )))
+    }
+
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        _args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let resp = self.core.cos_get_object_tagging(ctx, path).await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("GetObjectTagging")),
+                resp,
+            ));
+        }
+
+        let output: Tagging = quick_xml::de::from_reader(resp.into_body().reader())
+            .map_err(new_xml_deserialize_error)
+            .map_err(Error::set_temporary)?;
+
+        Ok(RpGetTagging::new(HashMap::from_iter(
+            output
+                .tag_set
+                .tag
+                .into_iter()
+                .map(|tag| (tag.key, tag.value)),
+        )))
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let resp = self
+            .core
+            .cos_put_object_tagging(ctx, path, args.tags())
+            .await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("PutObjectTagging")),
+                resp,
+            ));
+        }
+
+        Ok(RpSetTagging::new())
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        _args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let resp = self.core.cos_delete_object_tagging(ctx, path).await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("DeleteObjectTagging")),
+                resp,
+            ));
+        }
+
+        Ok(RpDeleteTagging::new())
     }
 }
 

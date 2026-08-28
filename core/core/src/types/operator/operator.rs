@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -1725,6 +1726,150 @@ impl Operator {
         }
 
         srv.restore(&ctx, &path, opts.into()).await?;
+        Ok(())
+    }
+
+    /// Get the tagging of the given path.
+    ///
+    /// Returns the tags of the object as a key-value map. An object without
+    /// tags yields an empty map.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let tags = op.get_tagging("path/to/file").await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn get_tagging(&self, path: &str) -> Result<HashMap<String, String>> {
+        let path = normalize_path(path);
+
+        Self::get_tagging_inner(
+            self.context().clone(),
+            self.service().clone(),
+            path,
+            OpGetTagging::new(),
+        )
+        .await
+    }
+
+    /// Set the tagging of the given path, replacing the existing tag set.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.set_tagging("path/to/file", [("env".to_string(), "prod".to_string())])
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn set_tagging(
+        &self,
+        path: &str,
+        tags: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<()> {
+        let path = normalize_path(path);
+        let args = OpSetTagging::new().with_tags(HashMap::from_iter(tags));
+
+        Self::set_tagging_inner(self.context().clone(), self.service().clone(), path, args).await
+    }
+
+    /// Delete the tagging of the given path.
+    ///
+    /// Removes all tags from the object. Deleting the tagging of an object
+    /// without tags succeeds.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.delete_tagging("path/to/file").await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn delete_tagging(&self, path: &str) -> Result<()> {
+        let path = normalize_path(path);
+
+        Self::delete_tagging_inner(
+            self.context().clone(),
+            self.service().clone(),
+            path,
+            OpDeleteTagging::new(),
+        )
+        .await
+    }
+
+    async fn get_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpGetTagging,
+    ) -> Result<HashMap<String, String>> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::GetTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        let rp = srv.get_tagging(&ctx, &path, args).await?;
+        Ok(rp.into_tags())
+    }
+
+    async fn set_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpSetTagging,
+    ) -> Result<()> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::SetTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        srv.set_tagging(&ctx, &path, args).await?;
+        Ok(())
+    }
+
+    async fn delete_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpDeleteTagging,
+    ) -> Result<()> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::DeleteTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        srv.delete_tagging(&ctx, &path, args).await?;
         Ok(())
     }
 

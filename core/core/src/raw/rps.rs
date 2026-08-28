@@ -15,6 +15,8 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
+
 use http::Request;
 
 use crate::*;
@@ -189,6 +191,46 @@ pub struct RpRestore {}
 
 impl RpRestore {
     /// Create a new reply for `restore`.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+/// Reply for `get_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpGetTagging {
+    tags: HashMap<String, String>,
+}
+
+impl RpGetTagging {
+    /// Create a new reply for `get_tagging`.
+    pub fn new(tags: HashMap<String, String>) -> Self {
+        RpGetTagging { tags }
+    }
+
+    /// Consume RpGetTagging to get the tags.
+    pub fn into_tags(self) -> HashMap<String, String> {
+        self.tags
+    }
+}
+
+/// Reply for `set_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpSetTagging {}
+
+impl RpSetTagging {
+    /// Create a new reply for `set_tagging`.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+/// Reply for `delete_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpDeleteTagging {}
+
+impl RpDeleteTagging {
+    /// Create a new reply for `delete_tagging`.
     pub fn new() -> Self {
         Self {}
     }

@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Write;
@@ -79,6 +80,8 @@ pub mod constants {
     pub const X_AMZ_WRITE_OFFSET_BYTES: &str = "x-amz-write-offset-bytes";
 
     pub const X_AMZ_META_PREFIX: &str = "x-amz-meta-";
+
+    pub const X_AMZ_TAGGING: &str = "x-amz-tagging";
 
     pub const X_AMZ_VERSION_ID: &str = "x-amz-version-id";
     pub const X_AMZ_OBJECT_SIZE: &str = "x-amz-object-size";
@@ -442,6 +445,14 @@ impl S3Core {
             }
         }
 
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_AMZ_TAGGING),
+                format_tagging_header(tags),
+            );
+        }
+
         // Set ACL header.
         if let Some(acl) = &self.default_acl {
             req = req.header(constants::X_AMZ_ACL, acl);
@@ -722,6 +733,95 @@ impl S3Core {
         self.send(ctx, req, self.signers.default()).await
     }
 
+    pub async fn s3_get_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let p = build_abs_path(&self.root, path);
+        let url = format!("{}/{}?tagging", self.endpoint, percent_encode_path(&p));
+
+        let mut req = Request::get(&url);
+
+        // Set request payer header if enabled.
+        req = self.insert_request_payer_header(req);
+
+        // Inject operation to the request.
+        req = req
+            .extension(Operation::GetTagging)
+            .extension(ServiceOperation("GetObjectTagging"));
+
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        self.send(ctx, req, self.signers.default()).await
+    }
+
+    pub async fn s3_put_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        tags: &HashMap<String, String>,
+    ) -> Result<Response<Buffer>> {
+        let p = build_abs_path(&self.root, path);
+        let url = format!("{}/{}?tagging", self.endpoint, percent_encode_path(&p));
+
+        let content = quick_xml::se::to_string(&Tagging {
+            tag_set: TagSet {
+                tag: tags
+                    .iter()
+                    .map(|(key, value)| Tag {
+                        key: key.clone(),
+                        value: value.clone(),
+                    })
+                    .collect(),
+            },
+        })
+        .map_err(new_xml_serialize_error)?;
+
+        let mut req = Request::put(&url);
+        // Make sure content length has been set to avoid put with chunked encoding.
+        req = req.header(CONTENT_LENGTH, content.len());
+        // Set content-type to `application/xml` to avoid mixed with form post.
+        req = req.header(CONTENT_TYPE, "application/xml");
+
+        // Set request payer header if enabled.
+        req = self.insert_request_payer_header(req);
+
+        // Inject operation to the request.
+        req = req
+            .extension(Operation::SetTagging)
+            .extension(ServiceOperation("PutObjectTagging"));
+
+        let req = req
+            .body(Buffer::from(Bytes::from(content)))
+            .map_err(new_request_build_error)?;
+
+        self.send(ctx, req, self.signers.default()).await
+    }
+
+    pub async fn s3_delete_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let p = build_abs_path(&self.root, path);
+        let url = format!("{}/{}?tagging", self.endpoint, percent_encode_path(&p));
+
+        let mut req = Request::delete(&url);
+
+        // Set request payer header if enabled.
+        req = self.insert_request_payer_header(req);
+
+        // Inject operation to the request.
+        req = req
+            .extension(Operation::DeleteTagging)
+            .extension(ServiceOperation("DeleteObjectTagging"));
+
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        self.send(ctx, req, self.signers.default()).await
+    }
+
     pub fn s3_delete_object_request(&self, path: &str, args: &OpDelete) -> Result<Request<Buffer>> {
         let p = build_abs_path(&self.root, path);
 
@@ -990,6 +1090,14 @@ impl S3Core {
             for (key, value) in user_metadata {
                 req = req.header(format!("{X_AMZ_META_PREFIX}{key}"), value)
             }
+        }
+
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_AMZ_TAGGING),
+                format_tagging_header(tags),
+            );
         }
 
         // also set acl header if default_acl is set.
@@ -1464,6 +1572,45 @@ impl S3Core {
     }
 }
 
+/// Request of `PutObjectTagging` and response of `GetObjectTagging`.
+///
+/// ref: <https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObjectTagging.html>
+/// ref: <https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObjectTagging.html>
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename = "Tagging", rename_all = "PascalCase")]
+pub struct Tagging {
+    pub tag_set: TagSet,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct TagSet {
+    pub tag: Vec<Tag>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Tag {
+    pub key: String,
+    pub value: String,
+}
+
+/// Format tags into the value of the `x-amz-tagging` header.
+///
+/// Keys and values are URL-encoded, for example `key1=value1&key2=value2`.
+fn format_tagging_header(tags: &HashMap<String, String>) -> String {
+    let mut result = String::new();
+    for (idx, (key, value)) in tags.iter().enumerate() {
+        if idx > 0 {
+            result.push('&');
+        }
+        result.push_str(&percent_encode_path(key));
+        result.push('=');
+        result.push_str(&percent_encode_path(value));
+    }
+    result
+}
+
 /// Result of CreateMultipartUpload
 #[derive(Default, Debug, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
@@ -1698,6 +1845,52 @@ mod tests {
     use bytes::Bytes;
 
     use super::*;
+
+    #[test]
+    fn test_format_tagging_header() {
+        let mut tags = HashMap::new();
+        tags.insert("env".to_string(), "prod".to_string());
+        tags.insert("note".to_string(), "a&b=c d".to_string());
+
+        let value = format_tagging_header(&tags);
+        // HashMap iteration order is unstable, check each pair separately.
+        assert!(value.contains("env=prod"));
+        assert!(value.contains("note=a%26b%3Dc%20d"));
+        assert_eq!(value.split('&').count(), 2);
+    }
+
+    #[test]
+    fn test_tagging_xml_roundtrip() {
+        let tagging = Tagging {
+            tag_set: TagSet {
+                tag: vec![Tag {
+                    key: "env".to_string(),
+                    value: "prod".to_string(),
+                }],
+            },
+        };
+
+        let content = quick_xml::se::to_string(&tagging).expect("must succeed");
+        assert_eq!(
+            content,
+            "<Tagging><TagSet><Tag><Key>env</Key><Value>prod</Value></Tag></TagSet></Tagging>"
+        );
+
+        let parsed: Tagging = quick_xml::de::from_str(&content).expect("must succeed");
+        assert_eq!(parsed.tag_set.tag.len(), 1);
+        assert_eq!(parsed.tag_set.tag[0].key, "env");
+        assert_eq!(parsed.tag_set.tag[0].value, "prod");
+    }
+
+    #[test]
+    fn test_tagging_xml_with_namespace() {
+        let content = r#"<Tagging xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><TagSet><Tag><Key>env</Key><Value>prod</Value></Tag></TagSet></Tagging>"#;
+
+        let parsed: Tagging = quick_xml::de::from_str(content).expect("must succeed");
+        assert_eq!(parsed.tag_set.tag.len(), 1);
+        assert_eq!(parsed.tag_set.tag[0].key, "env");
+        assert_eq!(parsed.tag_set.tag[0].value, "prod");
+    }
 
     /// This example is from https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateMultipartUpload.html#API_CreateMultipartUpload_Examples
     #[test]

@@ -48,6 +48,7 @@ pub fn tests(op: &Operator, tests: &mut Vec<Trial>) {
             test_write_with_version_conditions,
             test_write_if_not_changed,
             test_write_with_user_metadata,
+            test_write_with_tagging,
             test_write_returns_metadata,
             test_writer_write,
             test_writer_write_with_overwrite,
@@ -252,6 +253,28 @@ pub async fn test_write_with_user_metadata(op: Operator) -> Result<()> {
         *resp_meta,
         target_user_metadata.into_iter().collect::<HashMap<_, _>>()
     );
+
+    Ok(())
+}
+
+/// write a single file with object tagging should succeed.
+pub async fn test_write_with_tagging(op: Operator) -> Result<()> {
+    if !op.info().capability().write_with_tagging {
+        return Ok(());
+    }
+
+    let (path, content, _) = TEST_FIXTURE.new_file(op.clone());
+    let target_tags = vec![("env".to_string(), "prod".to_string())];
+    op.write_with(&path, content)
+        .tagging(target_tags.clone())
+        .await?;
+
+    // Tag values can only be read back via the dedicated tagging operations;
+    // stat does not return them.
+    if op.info().capability().tagging {
+        let tags = op.get_tagging(&path).await?;
+        assert_eq!(tags, target_tags.into_iter().collect::<HashMap<_, _>>());
+    }
 
     Ok(())
 }

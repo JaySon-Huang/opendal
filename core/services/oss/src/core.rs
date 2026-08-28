@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::fmt::Debug;
 
 use bytes::Bytes;
@@ -57,6 +58,8 @@ pub mod constants {
     pub const OSS_QUERY_VERSION_ID: &str = "versionId";
 
     pub const X_OSS_META_PREFIX: &str = "x-oss-meta-";
+
+    pub const X_OSS_TAGGING: &str = "x-oss-tagging";
 }
 
 pub struct OssCore {
@@ -218,6 +221,14 @@ impl OssCore {
                 }
                 req = req.header(format!("{X_OSS_META_PREFIX}{key}"), value)
             }
+        }
+
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_OSS_TAGGING),
+                format_tagging_header(tags),
+            );
         }
 
         Ok(req)
@@ -515,6 +526,93 @@ impl OssCore {
         self.send(ctx, req).await
     }
 
+    pub async fn oss_get_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let req = Request::get(&url);
+        let req = req
+            .extension(Operation::GetTagging)
+            .extension(ServiceOperation("GetObjectTagging"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_put_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        tags: &HashMap<String, String>,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let content = quick_xml::se::to_string(&Tagging {
+            tag_set: TagSet {
+                tag: tags
+                    .iter()
+                    .map(|(key, value)| Tag {
+                        key: key.clone(),
+                        value: value.clone(),
+                    })
+                    .collect(),
+            },
+        })
+        .map_err(new_xml_serialize_error)?;
+
+        let mut req = Request::put(&url);
+        // Make sure content length has been set to avoid put with chunked encoding.
+        req = req.header(CONTENT_LENGTH, content.len());
+        // Set content-type to `application/xml` to avoid mixed with form post.
+        req = req.header(CONTENT_TYPE, "application/xml");
+
+        let req = req
+            .extension(Operation::SetTagging)
+            .extension(ServiceOperation("PutObjectTagging"));
+        let req = req
+            .body(Buffer::from(Bytes::from(content)))
+            .map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_delete_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let req = Request::delete(&url);
+        let req = req
+            .extension(Operation::DeleteTagging)
+            .extension(ServiceOperation("DeleteObjectTagging"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
     pub async fn oss_copy_object(
         &self,
         ctx: &OperationContext,
@@ -687,6 +785,15 @@ impl OssCore {
         if args.if_not_exists() {
             req = req.header(X_OSS_FORBID_OVERWRITE, "true");
         }
+
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_OSS_TAGGING),
+                format_tagging_header(tags),
+            );
+        }
+
         req = self.insert_sse_headers(req);
 
         let req = req
@@ -930,12 +1037,86 @@ pub struct ListObjectVersionsOutputDeleteMarker {
     pub last_modified: String,
 }
 
+/// Request of `PutObjectTagging` and response of `GetObjectTagging`.
+///
+/// ref: <https://www.alibabacloud.com/help/en/oss/developer-reference/getobjecttagging>
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename = "Tagging", rename_all = "PascalCase")]
+pub struct Tagging {
+    pub tag_set: TagSet,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct TagSet {
+    pub tag: Vec<Tag>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Tag {
+    pub key: String,
+    pub value: String,
+}
+
+/// Format tags into the value of the `x-oss-tagging` header.
+///
+/// Keys and values are URL-encoded, for example `key1=value1&key2=value2`.
+fn format_tagging_header(tags: &HashMap<String, String>) -> String {
+    let mut result = String::new();
+    for (idx, (key, value)) in tags.iter().enumerate() {
+        if idx > 0 {
+            result.push('&');
+        }
+        result.push_str(&percent_encode_path(key));
+        result.push('=');
+        result.push_str(&percent_encode_path(value));
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use bytes::Buf;
     use bytes::Bytes;
 
     use super::*;
+
+    #[test]
+    fn test_format_tagging_header() {
+        let mut tags = HashMap::new();
+        tags.insert("env".to_string(), "prod".to_string());
+        tags.insert("note".to_string(), "a&b=c d".to_string());
+
+        let value = format_tagging_header(&tags);
+        // HashMap iteration order is unstable, check each pair separately.
+        assert!(value.contains("env=prod"));
+        assert!(value.contains("note=a%26b%3Dc%20d"));
+        assert_eq!(value.split('&').count(), 2);
+    }
+
+    #[test]
+    fn test_tagging_xml_roundtrip() {
+        let tagging = Tagging {
+            tag_set: TagSet {
+                tag: vec![Tag {
+                    key: "env".to_string(),
+                    value: "prod".to_string(),
+                }],
+            },
+        };
+
+        let content = quick_xml::se::to_string(&tagging).expect("must succeed");
+        assert_eq!(
+            content,
+            "<Tagging><TagSet><Tag><Key>env</Key><Value>prod</Value></Tag></TagSet></Tagging>"
+        );
+
+        let parsed: Tagging = quick_xml::de::from_str(&content).expect("must succeed");
+        assert_eq!(parsed.tag_set.tag.len(), 1);
+        assert_eq!(parsed.tag_set.tag[0].key, "env");
+        assert_eq!(parsed.tag_set.tag[0].value, "prod");
+    }
 
     /// This example is from https://www.alibabacloud.com/help/zh/object-storage-service/latest/deletemultipleobjects
     #[test]

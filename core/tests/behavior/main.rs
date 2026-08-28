@@ -30,6 +30,7 @@ mod async_read;
 mod async_rename;
 mod async_restore;
 mod async_stat;
+mod async_tagging;
 mod async_write;
 
 // External dependencies
@@ -64,6 +65,7 @@ fn main() -> anyhow::Result<()> {
     async_rename::tests(&op, &mut tests);
     async_restore::tests(&op, &mut tests);
     async_stat::tests(&op, &mut tests);
+    async_tagging::tests(&op, &mut tests);
     async_write::tests(&op, &mut tests);
 
     // Don't init logging while building operator which may break cargo

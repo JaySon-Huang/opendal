@@ -699,6 +699,27 @@ pub struct WriteOptions {
     /// User metadata provides a way to attach custom metadata to objects during write operations.
     /// This metadata can be retrieved later when reading the object.
     pub user_metadata: Option<HashMap<String, String>>,
+    /// Sets object tagging for this write request.
+    ///
+    /// ### Capability
+    ///
+    /// Check [`crate::Capability::write_with_tagging`] before using this feature.
+    ///
+    /// ### Behavior
+    ///
+    /// - If supported, the tags are attached to the object during write and
+    ///   replace any existing tag set
+    /// - Accepts key-value pairs where both key and value are strings
+    /// - Services may have limitations for tags, for example:
+    ///   - The number of tags per object is limited (e.g., 50 for AWS S3)
+    ///   - Key and value length are typically limited (e.g., 128 and 256 characters)
+    ///   - Some characters might be forbidden or percent-encoded in transit
+    /// - If not supported, the tags will be ignored
+    ///
+    /// Object tags provide a way to attach custom labels to objects during
+    /// write operations. They are commonly used to drive bucket lifecycle
+    /// rules. Use `Operator::get_tagging` to read the tags back.
+    pub tags: Option<HashMap<String, String>>,
 
     /// Write only when the file at the write path has this exact ETag.
     ///
