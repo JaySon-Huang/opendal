@@ -400,6 +400,52 @@ impl Service for CorrectnessService {
         self.inner.delete_tagging(ctx, path, args).await
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(scheme, Operation::SetLifecycle, ""));
+        }
+
+        self.inner.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(scheme, Operation::GetLifecycle, ""));
+        }
+
+        self.inner.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(
+                scheme,
+                Operation::DeleteLifecycle,
+                "",
+            ));
+        }
+
+        self.inner.delete_lifecycle(ctx, args).await
+    }
+
     async fn presign(
         &self,
         ctx: &OperationContext,

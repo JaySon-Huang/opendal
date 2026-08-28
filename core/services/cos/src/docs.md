@@ -10,6 +10,7 @@ Depending on its configuration and the backing system, this service can expose:
 - [x] list
 - [x] copy
 - [x] tagging
+- [x] lifecycle
 - [ ] rename
 - [x] presign
 
@@ -26,6 +27,20 @@ and [`opendal_core::Operator::delete_tagging`].
 
 Tags are not part of the metadata returned by stat; read them with
 [`opendal_core::Operator::get_tagging`].
+
+## Bucket lifecycle
+
+COS supports bucket lifecycle configurations. Use
+[`opendal_core::Operator::set_lifecycle`], [`opendal_core::Operator::get_lifecycle`],
+and [`opendal_core::Operator::delete_lifecycle`] to manage the configuration of
+the bucket the operator points to.
+
+`set_lifecycle` replaces the entire configuration; rules configured
+out-of-band are lost. `get_lifecycle` returns
+[`opendal_core::ErrorKind::NotFound`] when no configuration exists. The
+minimal rule model supports a prefix filter with expiration and transition
+actions; `transition.storage_class` accepts vendor-specific storage class
+strings (for example `STANDARD_IA` or `Archive`).
 
 ## Configuration
 

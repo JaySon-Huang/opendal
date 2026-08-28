@@ -311,6 +311,64 @@ pub trait Service: Send + Sync + Debug + Unpin + 'static {
         )))
     }
 
+    /// Invoke the `set_lifecycle` operation to store the lifecycle
+    /// configuration of the storage.
+    ///
+    /// Requires [`Capability::lifecycle`].
+    ///
+    /// # Behavior
+    ///
+    /// - Replaces the entire lifecycle configuration; rules configured
+    ///   out-of-band are lost.
+    fn set_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpSetLifecycle,
+    ) -> impl Future<Output = Result<RpSetLifecycle>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
+    /// Invoke the `get_lifecycle` operation to read the lifecycle
+    /// configuration of the storage.
+    ///
+    /// Requires [`Capability::lifecycle`].
+    ///
+    /// # Behavior
+    ///
+    /// - Returns `ErrorKind::NotFound` when no lifecycle configuration exists.
+    fn get_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpGetLifecycle,
+    ) -> impl Future<Output = Result<RpGetLifecycle>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
+    /// Invoke the `delete_lifecycle` operation to remove the lifecycle
+    /// configuration of the storage.
+    ///
+    /// Requires [`Capability::lifecycle`].
+    ///
+    /// # Behavior
+    ///
+    /// - Removing a non-existing lifecycle configuration succeeds.
+    fn delete_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpDeleteLifecycle,
+    ) -> impl Future<Output = Result<RpDeleteLifecycle>> + MaybeSend {
+        std::future::ready(Err(Error::new(
+            ErrorKind::Unsupported,
+            "operation is not supported",
+        )))
+    }
+
     /// Invoke the `presign` operation on the specified path.
     ///
     /// Requires [`Capability::presign`] and the matching presign operation
@@ -423,6 +481,27 @@ pub trait ServiceDyn: Send + Sync + Debug + Unpin + 'static {
         path: &'a str,
         args: OpDeleteTagging,
     ) -> BoxedFuture<'a, Result<RpDeleteTagging>>;
+
+    /// Dyn version of [`Service::set_lifecycle`].
+    fn set_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpSetLifecycle,
+    ) -> BoxedFuture<'a, Result<RpSetLifecycle>>;
+
+    /// Dyn version of [`Service::get_lifecycle`].
+    fn get_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpGetLifecycle,
+    ) -> BoxedFuture<'a, Result<RpGetLifecycle>>;
+
+    /// Dyn version of [`Service::delete_lifecycle`].
+    fn delete_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> BoxedFuture<'a, Result<RpDeleteLifecycle>>;
 
     /// Dyn version of [`Service::presign`].
     fn presign_dyn<'a>(
@@ -550,6 +629,30 @@ impl<S: Service + ?Sized> ServiceDyn for S {
         Box::pin(self.delete_tagging(ctx, path, args))
     }
 
+    fn set_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpSetLifecycle,
+    ) -> BoxedFuture<'a, Result<RpSetLifecycle>> {
+        Box::pin(self.set_lifecycle(ctx, args))
+    }
+
+    fn get_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpGetLifecycle,
+    ) -> BoxedFuture<'a, Result<RpGetLifecycle>> {
+        Box::pin(self.get_lifecycle(ctx, args))
+    }
+
+    fn delete_lifecycle_dyn<'a>(
+        &'a self,
+        ctx: &'a OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> BoxedFuture<'a, Result<RpDeleteLifecycle>> {
+        Box::pin(self.delete_lifecycle(ctx, args))
+    }
+
     fn presign_dyn<'a>(
         &'a self,
         ctx: &'a OperationContext,
@@ -659,6 +762,30 @@ impl<T: ServiceDyn + ?Sized> Service for Arc<T> {
         args: OpDeleteTagging,
     ) -> Result<RpDeleteTagging> {
         self.as_ref().delete_tagging_dyn(ctx, path, args).await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.as_ref().set_lifecycle_dyn(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.as_ref().get_lifecycle_dyn(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.as_ref().delete_lifecycle_dyn(ctx, args).await
     }
 
     async fn presign(

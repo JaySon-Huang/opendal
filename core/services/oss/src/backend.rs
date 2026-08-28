@@ -600,6 +600,8 @@ impl Builder for OssBuilder {
 
             tagging: true,
 
+            lifecycle: true,
+
             list: true,
             list_with_limit: true,
             list_with_start_after: true,
@@ -899,5 +901,61 @@ impl Service for OssBackend {
         }
 
         Ok(RpDeleteTagging::new())
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let resp = self
+            .core
+            .oss_put_bucket_lifecycle(ctx, args.config())
+            .await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("PutBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        Ok(RpSetLifecycle::new())
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        _args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let resp = self.core.oss_get_bucket_lifecycle(ctx).await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("GetBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_reader(resp.into_body().reader())
+                .map_err(new_xml_deserialize_error)
+                .map_err(Error::set_temporary)?;
+
+        Ok(RpGetLifecycle::new(parse_lifecycle_config(output)?))
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        _args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let resp = self.core.oss_delete_bucket_lifecycle(ctx).await?;
+        if !resp.status().is_success() {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("DeleteBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        Ok(RpDeleteLifecycle::new())
     }
 }

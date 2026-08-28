@@ -349,6 +349,33 @@ where
         self.inner.delete_tagging(ctx, path, args).await
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let _permit = self.semaphore.acquire().await;
+        self.inner.delete_lifecycle(ctx, args).await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         let _permit = self.semaphore.acquire().await;
         self.inner.stat(ctx, path, args).await

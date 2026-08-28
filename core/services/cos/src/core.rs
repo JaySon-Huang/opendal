@@ -505,6 +505,63 @@ impl CosCore {
         self.send(ctx, req).await
     }
 
+    pub async fn cos_put_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        config: &LifecycleConfig,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.endpoint);
+
+        let content = quick_xml::se::to_string(&build_lifecycle_input(config))
+            .map_err(new_xml_serialize_error)?;
+
+        let mut req = Request::put(&url);
+        // Make sure content length has been set to avoid put with chunked encoding.
+        req = req.header(CONTENT_LENGTH, content.len());
+        // Set content-type to `application/xml` to avoid mixed with form post.
+        req = req.header(CONTENT_TYPE, "application/xml");
+
+        let req = req
+            .extension(Operation::SetLifecycle)
+            .extension(ServiceOperation("PutBucketLifecycle"));
+        let req = req
+            .body(Buffer::from(Bytes::from(content)))
+            .map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn cos_get_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.endpoint);
+
+        let req = Request::get(&url)
+            .extension(Operation::GetLifecycle)
+            .extension(ServiceOperation("GetBucketLifecycle"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn cos_delete_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.endpoint);
+
+        let req = Request::delete(&url)
+            .extension(Operation::DeleteLifecycle)
+            .extension(ServiceOperation("DeleteBucketLifecycle"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
     pub async fn cos_initiate_multipart_upload(
         &self,
         ctx: &OperationContext,
@@ -873,6 +930,183 @@ fn format_tagging_header(tags: &HashMap<String, String>) -> String {
     result
 }
 
+/// Request of `PutBucketLifecycle`.
+///
+/// ref: <https://www.tencentcloud.com/document/product/436/52852>
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename = "LifecycleConfiguration", rename_all = "PascalCase")]
+pub struct LifecycleConfigurationInput {
+    pub rule: Vec<LifecycleRuleInput>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleRuleInput {
+    #[serde(rename = "ID", skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter: Option<LifecycleFilterInput>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expiration: Option<LifecycleExpirationInput>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transition: Option<LifecycleTransitionInput>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleFilterInput {
+    pub prefix: String,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleExpirationInput {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleTransitionInput {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_class: Option<String>,
+}
+
+/// Response of `GetBucketLifecycle`.
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename = "LifecycleConfiguration", rename_all = "PascalCase")]
+pub struct LifecycleConfigurationOutput {
+    pub rule: Vec<LifecycleRuleOutput>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleRuleOutput {
+    #[serde(rename = "ID")]
+    pub id: Option<String>,
+    pub status: Option<String>,
+    pub prefix: Option<String>,
+    pub filter: Option<LifecycleFilterOutput>,
+    pub expiration: Option<LifecycleExpirationOutput>,
+    pub transition: Option<LifecycleTransitionOutput>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleFilterOutput {
+    pub prefix: Option<String>,
+    pub and: Option<LifecycleAndOutput>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleAndOutput {
+    pub prefix: Option<String>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleExpirationOutput {
+    pub days: Option<u64>,
+    pub date: Option<String>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleTransitionOutput {
+    pub days: Option<u64>,
+    pub date: Option<String>,
+    pub storage_class: Option<String>,
+}
+
+/// Convert a [`LifecycleConfig`] into the `PutBucketLifecycle` request body.
+fn build_lifecycle_input(config: &LifecycleConfig) -> LifecycleConfigurationInput {
+    LifecycleConfigurationInput {
+        rule: config
+            .rules()
+            .iter()
+            .map(|rule| LifecycleRuleInput {
+                id: rule.id().map(|id| id.to_string()),
+                status: if rule.enabled() {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                }
+                .to_string(),
+                filter: rule.prefix().map(|prefix| LifecycleFilterInput {
+                    prefix: prefix.to_string(),
+                }),
+                expiration: rule
+                    .expiration()
+                    .map(|expiration| LifecycleExpirationInput {
+                        days: expiration.days(),
+                        date: expiration.date().map(|date| date.to_string()),
+                    }),
+                transition: rule
+                    .transition()
+                    .map(|transition| LifecycleTransitionInput {
+                        days: transition.days(),
+                        date: transition.date().map(|date| date.to_string()),
+                        storage_class: Some(transition.storage_class().to_string()),
+                    }),
+            })
+            .collect(),
+    }
+}
+
+/// Convert the `GetBucketLifecycle` output into a [`LifecycleConfig`].
+pub fn parse_lifecycle_config(output: LifecycleConfigurationOutput) -> Result<LifecycleConfig> {
+    let mut config = LifecycleConfig::new();
+    for rule in output.rule {
+        let mut r = LifecycleRule::new();
+        if let Some(id) = rule.id {
+            r = r.with_id(id);
+        }
+        r = r.with_enabled(rule.status.as_deref() == Some("Enabled"));
+
+        let filter_prefix = match rule.filter {
+            Some(filter) => filter
+                .prefix
+                .or_else(|| filter.and.and_then(|and| and.prefix)),
+            None => None,
+        };
+        let prefix = rule.prefix.or(filter_prefix);
+        if let Some(prefix) = prefix {
+            r = r.with_prefix(prefix);
+        }
+
+        if let Some(expiration) = rule.expiration {
+            if let Some(days) = expiration.days {
+                r = r.with_expiration(Expiration::after_days(days));
+            } else if let Some(date) = expiration.date {
+                let date: Timestamp = date.parse()?;
+                r = r.with_expiration(Expiration::at_date(date));
+            }
+        }
+
+        if let Some(transition) = rule.transition
+            && let Some(storage_class) = transition.storage_class
+        {
+            if let Some(days) = transition.days {
+                r = r.with_transition(Transition::after_days(days, storage_class));
+            } else if let Some(date) = transition.date {
+                let date: Timestamp = date.parse()?;
+                r = r.with_transition(Transition::at_date(date, storage_class));
+            }
+        }
+
+        config = config.with_rule(r);
+    }
+    Ok(config)
+}
+
 #[cfg(test)]
 mod tests {
     use bytes::Buf;
@@ -913,6 +1147,50 @@ mod tests {
         assert_eq!(parsed.tag_set.tag.len(), 1);
         assert_eq!(parsed.tag_set.tag[0].key, "env");
         assert_eq!(parsed.tag_set.tag[0].value, "prod");
+    }
+
+    #[test]
+    fn test_lifecycle_xml_roundtrip() {
+        let config = LifecycleConfig::new().with_rule(
+            LifecycleRule::new()
+                .with_id("expire-temp")
+                .with_enabled(true)
+                .with_prefix("temp/")
+                .with_expiration(Expiration::after_days(7)),
+        );
+
+        let content =
+            quick_xml::se::to_string(&build_lifecycle_input(&config)).expect("must succeed");
+        assert_eq!(
+            content,
+            "<LifecycleConfiguration><Rule><ID>expire-temp</ID><Status>Enabled</Status>\
+             <Filter><Prefix>temp/</Prefix></Filter><Expiration><Days>7</Days></Expiration>\
+             </Rule></LifecycleConfiguration>"
+        );
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_str(&content).expect("must succeed");
+        let parsed = parse_lifecycle_config(output).expect("must succeed");
+        assert_eq!(parsed, config);
+    }
+
+    #[test]
+    fn test_parse_lifecycle_config_transition() {
+        let content = r#"<LifecycleConfiguration><Rule><ID>transition-logs</ID>\
+            <Filter><Prefix>logs/</Prefix></Filter><Status>Enabled</Status>\
+            <Transition><Days>30</Days><StorageClass>Archive</StorageClass></Transition>\
+            </Rule></LifecycleConfiguration>"#;
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_str(content).expect("must succeed");
+        let config = parse_lifecycle_config(output).expect("must succeed");
+
+        assert_eq!(config.rules().len(), 1);
+        let rule = &config.rules()[0];
+        assert_eq!(rule.prefix(), Some("logs/"));
+        let transition = rule.transition().expect("transition must exist");
+        assert_eq!(transition.days(), Some(30));
+        assert_eq!(transition.storage_class(), "Archive");
     }
 
     #[test]

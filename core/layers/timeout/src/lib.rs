@@ -309,6 +309,36 @@ impl Service for TimeoutService {
         .await
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.timeout(Operation::SetLifecycle, self.inner.set_lifecycle(ctx, args))
+            .await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.timeout(Operation::GetLifecycle, self.inner.get_lifecycle(ctx, args))
+            .await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.timeout(
+            Operation::DeleteLifecycle,
+            self.inner.delete_lifecycle(ctx, args),
+        )
+        .await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         self.timeout(Operation::Stat, self.inner.stat(ctx, path, args))
             .await

@@ -236,6 +236,46 @@ impl RpDeleteTagging {
     }
 }
 
+/// Reply for `set_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpSetLifecycle {}
+
+impl RpSetLifecycle {
+    /// Create a new reply for `set_lifecycle`.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+/// Reply for `get_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpGetLifecycle {
+    config: LifecycleConfig,
+}
+
+impl RpGetLifecycle {
+    /// Create a new reply for `get_lifecycle`.
+    pub fn new(config: LifecycleConfig) -> Self {
+        RpGetLifecycle { config }
+    }
+
+    /// Consume RpGetLifecycle to get the lifecycle configuration.
+    pub fn into_config(self) -> LifecycleConfig {
+        self.config
+    }
+}
+
+/// Reply for `delete_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct RpDeleteLifecycle {}
+
+impl RpDeleteLifecycle {
+    /// Create a new reply for `delete_lifecycle`.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use anyhow::Result;

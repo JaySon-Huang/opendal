@@ -214,6 +214,39 @@ impl Service for ErrorContextService {
             })
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.inner.set_lifecycle(ctx, args).await.map_err(|err| {
+            err.with_operation(Operation::SetLifecycle)
+                .with_context("service", self.info().scheme())
+        })
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.inner.get_lifecycle(ctx, args).await.map_err(|err| {
+            err.with_operation(Operation::GetLifecycle)
+                .with_context("service", self.info().scheme())
+        })
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.inner.delete_lifecycle(ctx, args).await.map_err(|err| {
+            err.with_operation(Operation::DeleteLifecycle)
+                .with_context("service", self.info().scheme())
+        })
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         self.inner.stat(ctx, path, args).await.map_err(|err| {
             err.with_operation(Operation::Stat)

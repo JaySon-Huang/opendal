@@ -35,4 +35,4 @@ runs:
     - name: Add capability overrides
       shell: bash
       run: |
-        echo "OPENDAL_TEST_CAPABILITY_OVERRIDES=tagging=false,write_with_tagging=false" >> $GITHUB_ENV
+        echo "OPENDAL_TEST_CAPABILITY_OVERRIDES=tagging=false,write_with_tagging=false,lifecycle=false" >> $GITHUB_ENV

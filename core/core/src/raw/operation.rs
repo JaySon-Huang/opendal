@@ -49,6 +49,12 @@ pub enum Operation {
     SetTagging,
     /// Operation to delete the tagging of a file.
     DeleteTagging,
+    /// Operation to set the lifecycle configuration of the storage.
+    SetLifecycle,
+    /// Operation to get the lifecycle configuration of the storage.
+    GetLifecycle,
+    /// Operation to delete the lifecycle configuration of the storage.
+    DeleteLifecycle,
     /// Operation to stat a file or a directory.
     Stat,
     /// Operation to delete files.
@@ -85,6 +91,9 @@ impl From<Operation> for &'static str {
             Operation::GetTagging => "get_tagging",
             Operation::SetTagging => "set_tagging",
             Operation::DeleteTagging => "delete_tagging",
+            Operation::SetLifecycle => "set_lifecycle",
+            Operation::GetLifecycle => "get_lifecycle",
+            Operation::DeleteLifecycle => "delete_lifecycle",
             Operation::Stat => "stat",
             Operation::Delete => "delete",
             Operation::List => "list",

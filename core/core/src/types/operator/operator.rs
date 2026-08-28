@@ -1873,6 +1873,132 @@ impl Operator {
         Ok(())
     }
 
+    /// Set the lifecycle configuration of the storage.
+    ///
+    /// Replaces the entire lifecycle configuration; rules configured
+    /// out-of-band are lost. Read the current configuration with
+    /// [`Operator::get_lifecycle`] first when merging rules.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::LifecycleConfig;
+    /// # use opendal_core::LifecycleRule;
+    /// # use opendal_core::Expiration;
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let config = LifecycleConfig::new().with_rule(
+    ///     LifecycleRule::new()
+    ///         .with_id("expire-temp")
+    ///         .with_enabled(true)
+    ///         .with_prefix("temp/")
+    ///         .with_expiration(Expiration::after_days(7)),
+    /// );
+    /// op.set_lifecycle(config).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn set_lifecycle(&self, config: LifecycleConfig) -> Result<()> {
+        Self::set_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpSetLifecycle::new().with_config(config),
+        )
+        .await
+    }
+
+    /// Get the lifecycle configuration of the storage.
+    ///
+    /// Returns [`ErrorKind::NotFound`] when no lifecycle configuration exists.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let config = op.get_lifecycle().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn get_lifecycle(&self) -> Result<LifecycleConfig> {
+        Self::get_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpGetLifecycle::new(),
+        )
+        .await
+    }
+
+    /// Delete the lifecycle configuration of the storage.
+    ///
+    /// Removing a non-existing lifecycle configuration succeeds.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.delete_lifecycle().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn delete_lifecycle(&self) -> Result<()> {
+        Self::delete_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpDeleteLifecycle::new(),
+        )
+        .await
+    }
+
+    async fn set_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpSetLifecycle,
+    ) -> Result<()> {
+        srv.set_lifecycle(&ctx, args).await?;
+        Ok(())
+    }
+
+    async fn get_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpGetLifecycle,
+    ) -> Result<LifecycleConfig> {
+        let rp = srv.get_lifecycle(&ctx, args).await?;
+        Ok(rp.into_config())
+    }
+
+    async fn delete_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpDeleteLifecycle,
+    ) -> Result<()> {
+        srv.delete_lifecycle(&ctx, args).await?;
+        Ok(())
+    }
+
     /// Delete the given path.
     ///
     /// # Notes

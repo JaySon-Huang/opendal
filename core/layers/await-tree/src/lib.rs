@@ -184,6 +184,39 @@ impl Service for AwaitTreeAccessor {
             .await
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.inner
+            .set_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::SetLifecycle))
+            .await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.inner
+            .get_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::GetLifecycle))
+            .await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.inner
+            .delete_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::DeleteLifecycle))
+            .await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         self.inner
             .stat(ctx, path, args)

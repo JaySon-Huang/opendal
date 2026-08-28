@@ -32,6 +32,12 @@ pub use entry::Entry;
 mod metadata;
 pub use metadata::Metadata;
 
+mod lifecycle;
+pub use lifecycle::Expiration;
+pub use lifecycle::LifecycleConfig;
+pub use lifecycle::LifecycleRule;
+pub use lifecycle::Transition;
+
 mod read;
 pub use read::*;
 

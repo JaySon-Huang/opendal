@@ -247,6 +247,33 @@ impl Service for FastraceAccessor {
         self.inner.delete_tagging(ctx, path, args).await
     }
 
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::SetLifecycle.into_static());
+        self.inner.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::GetLifecycle.into_static());
+        self.inner.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::DeleteLifecycle.into_static());
+        self.inner.delete_lifecycle(ctx, args).await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         let _guard = Span::enter_with_local_parent(Operation::Stat.into_static());
         self.inner.stat(ctx, path, args).await

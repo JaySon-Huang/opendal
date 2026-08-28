@@ -1131,6 +1131,8 @@ impl Builder for S3Builder {
 
                     tagging: !is_s3_express,
 
+                    lifecycle: !is_s3_express,
+
                     list: true,
                     list_with_limit: true,
                     list_with_start_after: !is_s3_express,
@@ -1493,6 +1495,62 @@ impl Service for S3Backend {
         }
 
         Ok(RpDeleteTagging::new())
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let resp = self
+            .core
+            .s3_put_bucket_lifecycle(ctx, args.config())
+            .await?;
+        if resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("PutBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        Ok(RpSetLifecycle::new())
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        _args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let resp = self.core.s3_get_bucket_lifecycle(ctx).await?;
+        if resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("GetBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_reader(resp.into_body().reader())
+                .map_err(new_xml_deserialize_error)
+                .map_err(Error::set_temporary)?;
+
+        Ok(RpGetLifecycle::new(parse_lifecycle_config(output)?))
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        _args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let resp = self.core.s3_delete_bucket_lifecycle(ctx).await?;
+        if resp.status() != StatusCode::NO_CONTENT && resp.status() != StatusCode::OK {
+            return Err(parse_error(
+                ErrorContext::new(ServiceOperation("DeleteBucketLifecycle")),
+                resp,
+            ));
+        }
+
+        Ok(RpDeleteLifecycle::new())
     }
 }
 #[cfg(test)]

@@ -20,6 +20,7 @@
 //! By using ops, users can add more context for operation.
 
 use crate::BytesRange;
+use crate::LifecycleConfig;
 use crate::options;
 use crate::raw::*;
 
@@ -1310,6 +1311,53 @@ pub struct OpDeleteTagging {}
 
 impl OpDeleteTagging {
     /// Create a new `OpDeleteTagging`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Arguments for `set_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpSetLifecycle {
+    config: LifecycleConfig,
+}
+
+impl OpSetLifecycle {
+    /// Create a new `OpSetLifecycle`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the lifecycle configuration to store for the bucket, replacing the
+    /// existing configuration.
+    pub fn with_config(mut self, config: LifecycleConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Return the lifecycle configuration to store.
+    pub fn config(&self) -> &LifecycleConfig {
+        &self.config
+    }
+}
+
+/// Arguments for `get_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpGetLifecycle {}
+
+impl OpGetLifecycle {
+    /// Create a new `OpGetLifecycle`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Arguments for `delete_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpDeleteLifecycle {}
+
+impl OpDeleteLifecycle {
+    /// Create a new `OpDeleteLifecycle`.
     pub fn new() -> Self {
         Self::default()
     }

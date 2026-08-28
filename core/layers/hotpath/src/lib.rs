@@ -36,6 +36,9 @@ const LABEL_RESTORE: &str = "opendal.restore";
 const LABEL_GET_TAGGING: &str = "opendal.get_tagging";
 const LABEL_SET_TAGGING: &str = "opendal.set_tagging";
 const LABEL_DELETE_TAGGING: &str = "opendal.delete_tagging";
+const LABEL_SET_LIFECYCLE: &str = "opendal.set_lifecycle";
+const LABEL_GET_LIFECYCLE: &str = "opendal.get_lifecycle";
+const LABEL_DELETE_LIFECYCLE: &str = "opendal.delete_lifecycle";
 const LABEL_STAT: &str = "opendal.stat";
 const LABEL_PRESIGN: &str = "opendal.presign";
 
@@ -204,6 +207,34 @@ impl Service for HotpathAccessor {
         hotpath::measure_async(
             LABEL_DELETE_TAGGING,
             self.inner.delete_tagging(ctx, path, args),
+        )
+        .await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        hotpath::measure_async(LABEL_SET_LIFECYCLE, self.inner.set_lifecycle(ctx, args)).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        hotpath::measure_async(LABEL_GET_LIFECYCLE, self.inner.get_lifecycle(ctx, args)).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        hotpath::measure_async(
+            LABEL_DELETE_LIFECYCLE,
+            self.inner.delete_lifecycle(ctx, args),
         )
         .await
     }

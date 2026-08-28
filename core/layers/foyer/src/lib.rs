@@ -285,6 +285,7 @@ impl Service for FoyerService {
         capability.restore_with_version = false;
         capability.restore_with_if_not_exists = false;
         capability.tagging = false;
+        capability.lifecycle = false;
         capability
     }
 
@@ -393,6 +394,39 @@ impl Service for FoyerService {
         Err(
             Error::new(ErrorKind::Unsupported, "operation is not supported")
                 .with_operation(Operation::DeleteTagging),
+        )
+    }
+
+    async fn set_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::SetLifecycle),
+        )
+    }
+
+    async fn get_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::GetLifecycle),
+        )
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        _ctx: &OperationContext,
+        _args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        Err(
+            Error::new(ErrorKind::Unsupported, "operation is not supported")
+                .with_operation(Operation::DeleteLifecycle),
         )
     }
 

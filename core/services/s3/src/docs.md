@@ -11,6 +11,7 @@ Depending on its configuration and the backing system, this service can expose:
 - [x] copy
 - [x] restore
 - [x] tagging
+- [x] lifecycle
 - [ ] rename
 - [x] presign
 
@@ -28,6 +29,21 @@ objects with [`opendal_core::Operator::get_tagging`],
 
 Tags are not part of the metadata returned by stat; read them with
 [`opendal_core::Operator::get_tagging`].
+
+## Bucket lifecycle
+
+S3 supports bucket lifecycle configurations (not on S3 Express One Zone
+directory buckets). Use [`opendal_core::Operator::set_lifecycle`],
+[`opendal_core::Operator::get_lifecycle`], and
+[`opendal_core::Operator::delete_lifecycle`] to manage the configuration of
+the bucket the operator points to.
+
+`set_lifecycle` replaces the entire configuration; rules configured
+out-of-band are lost. `get_lifecycle` returns
+[`opendal_core::ErrorKind::NotFound`] when no configuration exists. The
+minimal rule model supports a prefix filter with expiration and transition
+actions; `transition.storage_class` accepts vendor-specific storage class
+strings (for example `GLACIER`).
 
 ## Object restoration
 

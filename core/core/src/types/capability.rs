@@ -205,6 +205,10 @@ pub struct Capability {
     /// Indicates if object tagging operations (get/set/delete) are supported.
     pub tagging: bool,
 
+    /// Indicates if bucket lifecycle configuration operations (set/get/delete)
+    /// are supported.
+    pub lifecycle: bool,
+
     /// Indicates if rename operations are supported.
     pub rename: bool,
     /// Indicates if conditional rename operations with if-not-exists are supported.

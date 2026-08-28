@@ -688,6 +688,24 @@ impl Operator {
         self.spawn_block(async move { op.delete_tagging(&path).await })?
     }
 
+    /// Set the lifecycle configuration of the storage.
+    pub fn set_lifecycle(&self, config: LifecycleConfig) -> Result<()> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.set_lifecycle(config).await })?
+    }
+
+    /// Get the lifecycle configuration of the storage.
+    pub fn get_lifecycle(&self) -> Result<LifecycleConfig> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.get_lifecycle().await })?
+    }
+
+    /// Delete the lifecycle configuration of the storage.
+    pub fn delete_lifecycle(&self) -> Result<()> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.delete_lifecycle().await })?
+    }
+
     /// Delete given path.
     ///
     /// # Notes

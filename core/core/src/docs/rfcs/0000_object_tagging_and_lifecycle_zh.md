@@ -76,11 +76,12 @@ op.set_tagging("logs/app.log", [("tier", "archive")]).await?; // 整体替换标
 op.delete_tagging("logs/app.log").await?;                     // 删除全部标签
 
 // 3. 配置一条按前缀过滤的桶生命周期（最小核心模型）
-let cfg = LifecycleConfig::new().rule(
-    LifecycleRule::new("expire-temp")
-        .enabled(true)
-        .prefix("temp/")
-        .expiration(Expiration::after_days(7)),
+let cfg = LifecycleConfig::new().with_rule(
+    LifecycleRule::new()
+        .with_id("expire-temp")
+        .with_enabled(true)
+        .with_prefix("temp/")
+        .with_expiration(Expiration::after_days(7)),
 );
 
 op.set_lifecycle(cfg)?;      // 替换桶的完整配置
