@@ -353,6 +353,57 @@ impl Service for SimulateService {
         self.srv.restore(ctx, path, args).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        self.srv.get_tagging(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        self.srv.set_tagging(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        self.srv.delete_tagging(ctx, path, args).await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.srv.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.srv.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.srv.delete_lifecycle(ctx, args).await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         self.simulate_stat(ctx, path, args).await
     }

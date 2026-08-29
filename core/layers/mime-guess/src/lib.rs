@@ -184,6 +184,57 @@ impl Service for MimeGuessAccessor {
         self.0.restore(ctx, path, args).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        self.0.get_tagging(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        self.0.set_tagging(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        self.0.delete_tagging(ctx, path, args).await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.0.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.0.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.0.delete_lifecycle(ctx, args).await
+    }
+
     fn delete(&self, ctx: &OperationContext) -> Result<Self::Deleter> {
         self.0.delete(ctx)
     }

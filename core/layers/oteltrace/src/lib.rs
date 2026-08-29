@@ -193,6 +193,96 @@ impl Service for OtelTraceService {
         self.inner.restore(ctx, path, args).with_context(cx).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("get_tagging");
+        span.set_attribute(KeyValue::new("path", path.to_string()));
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner
+            .get_tagging(ctx, path, args)
+            .with_context(cx)
+            .await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("set_tagging");
+        span.set_attribute(KeyValue::new("path", path.to_string()));
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner
+            .set_tagging(ctx, path, args)
+            .with_context(cx)
+            .await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("delete_tagging");
+        span.set_attribute(KeyValue::new("path", path.to_string()));
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner
+            .delete_tagging(ctx, path, args)
+            .with_context(cx)
+            .await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("set_lifecycle");
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner.set_lifecycle(ctx, args).with_context(cx).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("get_lifecycle");
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner.get_lifecycle(ctx, args).with_context(cx).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let tracer = global::tracer("opendal");
+        let mut span = tracer.start("delete_lifecycle");
+        span.set_attribute(KeyValue::new("args", format!("{args:?}")));
+        let cx = TraceContext::current_with_span(span);
+        self.inner
+            .delete_lifecycle(ctx, args)
+            .with_context(cx)
+            .await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         let tracer = global::tracer("opendal");
         let mut span = tracer.start("stat");

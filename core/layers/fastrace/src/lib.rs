@@ -217,6 +217,63 @@ impl Service for FastraceAccessor {
         self.inner.restore(ctx, path, args).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let _guard = Span::enter_with_local_parent(Operation::GetTagging.into_static());
+        self.inner.get_tagging(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let _guard = Span::enter_with_local_parent(Operation::SetTagging.into_static());
+        self.inner.set_tagging(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let _guard = Span::enter_with_local_parent(Operation::DeleteTagging.into_static());
+        self.inner.delete_tagging(ctx, path, args).await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::SetLifecycle.into_static());
+        self.inner.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::GetLifecycle.into_static());
+        self.inner.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let _guard = Span::enter_with_local_parent(Operation::DeleteLifecycle.into_static());
+        self.inner.delete_lifecycle(ctx, args).await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         let _guard = Span::enter_with_local_parent(Operation::Stat.into_static());
         self.inner.stat(ctx, path, args).await

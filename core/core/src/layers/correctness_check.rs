@@ -355,6 +355,97 @@ impl Service for CorrectnessService {
         self.inner.restore(ctx, path, args).await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.tagging {
+            return Err(new_unsupported_error(scheme, Operation::GetTagging, ""));
+        }
+
+        self.inner.get_tagging(ctx, path, args).await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.tagging {
+            return Err(new_unsupported_error(scheme, Operation::SetTagging, ""));
+        }
+
+        self.inner.set_tagging(ctx, path, args).await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.tagging {
+            return Err(new_unsupported_error(scheme, Operation::DeleteTagging, ""));
+        }
+
+        self.inner.delete_tagging(ctx, path, args).await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(scheme, Operation::SetLifecycle, ""));
+        }
+
+        self.inner.set_lifecycle(ctx, args).await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(scheme, Operation::GetLifecycle, ""));
+        }
+
+        self.inner.get_lifecycle(ctx, args).await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        let capability = self.capability();
+        let scheme = self.info().scheme();
+        if !capability.lifecycle {
+            return Err(new_unsupported_error(
+                scheme,
+                Operation::DeleteLifecycle,
+                "",
+            ));
+        }
+
+        self.inner.delete_lifecycle(ctx, args).await
+    }
+
     async fn presign(
         &self,
         ctx: &OperationContext,

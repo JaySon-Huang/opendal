@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use tokio::runtime::Handle;
@@ -664,6 +665,45 @@ impl Operator {
         let op = self.op.clone();
         let path = path.to_string();
         self.spawn_block(async move { op.restore_options(&path, opts).await })?
+    }
+
+    /// Get the tagging of the given path.
+    pub fn get_tagging(&self, path: &str) -> Result<HashMap<String, String>> {
+        let op = self.op.clone();
+        let path = path.to_string();
+        self.spawn_block(async move { op.get_tagging(&path).await })?
+    }
+
+    /// Set the tagging of the given path, replacing the existing tag set.
+    pub fn set_tagging(&self, path: &str, tags: HashMap<String, String>) -> Result<()> {
+        let op = self.op.clone();
+        let path = path.to_string();
+        self.spawn_block(async move { op.set_tagging(&path, tags).await })?
+    }
+
+    /// Delete the tagging of the given path.
+    pub fn delete_tagging(&self, path: &str) -> Result<()> {
+        let op = self.op.clone();
+        let path = path.to_string();
+        self.spawn_block(async move { op.delete_tagging(&path).await })?
+    }
+
+    /// Set the lifecycle configuration of the storage.
+    pub fn set_lifecycle(&self, config: LifecycleConfig) -> Result<()> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.set_lifecycle(config).await })?
+    }
+
+    /// Get the lifecycle configuration of the storage.
+    pub fn get_lifecycle(&self) -> Result<LifecycleConfig> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.get_lifecycle().await })?
+    }
+
+    /// Delete the lifecycle configuration of the storage.
+    pub fn delete_lifecycle(&self) -> Result<()> {
+        let op = self.op.clone();
+        self.spawn_block(async move { op.delete_lifecycle().await })?
     }
 
     /// Delete given path.

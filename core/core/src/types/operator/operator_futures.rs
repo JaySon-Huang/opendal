@@ -976,6 +976,35 @@ impl<F: Future<Output = Result<Metadata>>> FutureWrite<F> {
         self.args.0.user_metadata = Some(HashMap::from_iter(data));
         self
     }
+
+    /// Sets object tagging for this write request.
+    ///
+    /// Refer to [`options::WriteOptions::tags`] for more details.
+    ///
+    /// ### Example
+    ///
+    /// ```
+    /// # use opendal_core::Result;
+    /// # use opendal_core::Operator;
+    /// # use futures::StreamExt;
+    /// # use futures::SinkExt;
+    /// use bytes::Bytes;
+    ///
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let _ = op
+    ///     .write_with("path/to/file", vec![0; 4096])
+    ///     .tagging([
+    ///         ("env".to_string(), "prod".to_string()),
+    ///         ("retention".to_string(), "30d".to_string()),
+    ///     ])
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn tagging(mut self, data: impl IntoIterator<Item = (String, String)>) -> Self {
+        self.args.0.tags = Some(HashMap::from_iter(data));
+        self
+    }
 }
 
 /// [`Operator::writer_with`] returns this future.
@@ -1327,6 +1356,34 @@ impl<F: Future<Output = Result<Writer>>> FutureWriter<F> {
     /// ```
     pub fn user_metadata(mut self, data: impl IntoIterator<Item = (String, String)>) -> Self {
         self.args.user_metadata = Some(HashMap::from_iter(data));
+        self
+    }
+
+    /// Sets object tagging for this write request.
+    ///
+    /// Refer to [`options::WriteOptions::tags`] for more details.
+    ///
+    /// ### Example
+    ///
+    /// ```
+    /// # use opendal_core::Result;
+    /// # use opendal_core::Operator;
+    /// # use futures::StreamExt;
+    /// # use futures::SinkExt;
+    /// use bytes::Bytes;
+    ///
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let mut w = op
+    ///     .writer_with("path/to/file")
+    ///     .tagging([("env".to_string(), "prod".to_string())])
+    ///     .await?;
+    /// w.write(vec![0; 4096]).await?;
+    /// w.close().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn tagging(mut self, data: impl IntoIterator<Item = (String, String)>) -> Self {
+        self.args.tags = Some(HashMap::from_iter(data));
         self
     }
 }

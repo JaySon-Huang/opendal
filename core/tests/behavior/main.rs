@@ -24,12 +24,14 @@ pub use utils::*;
 mod async_copy;
 mod async_create_dir;
 mod async_delete;
+mod async_lifecycle;
 mod async_list;
 mod async_presign;
 mod async_read;
 mod async_rename;
 mod async_restore;
 mod async_stat;
+mod async_tagging;
 mod async_write;
 
 // External dependencies
@@ -58,12 +60,14 @@ fn main() -> anyhow::Result<()> {
     async_copy::tests(&op, &mut tests);
     async_create_dir::tests(&op, &mut tests);
     async_delete::tests(&op, &mut tests);
+    async_lifecycle::tests(&op, &mut tests);
     async_list::tests(&op, &mut tests);
     async_presign::tests(&op, &mut tests);
     async_read::tests(&op, &mut tests);
     async_rename::tests(&op, &mut tests);
     async_restore::tests(&op, &mut tests);
     async_stat::tests(&op, &mut tests);
+    async_tagging::tests(&op, &mut tests);
     async_write::tests(&op, &mut tests);
 
     // Don't init logging while building operator which may break cargo

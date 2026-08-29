@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -1725,6 +1726,276 @@ impl Operator {
         }
 
         srv.restore(&ctx, &path, opts.into()).await?;
+        Ok(())
+    }
+
+    /// Get the tagging of the given path.
+    ///
+    /// Returns the tags of the object as a key-value map. An object without
+    /// tags yields an empty map.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let tags = op.get_tagging("path/to/file").await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn get_tagging(&self, path: &str) -> Result<HashMap<String, String>> {
+        let path = normalize_path(path);
+
+        Self::get_tagging_inner(
+            self.context().clone(),
+            self.service().clone(),
+            path,
+            OpGetTagging::new(),
+        )
+        .await
+    }
+
+    /// Set the tagging of the given path, replacing the existing tag set.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.set_tagging("path/to/file", [("env".to_string(), "prod".to_string())])
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn set_tagging(
+        &self,
+        path: &str,
+        tags: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<()> {
+        let path = normalize_path(path);
+        let args = OpSetTagging::new().with_tags(HashMap::from_iter(tags));
+
+        Self::set_tagging_inner(self.context().clone(), self.service().clone(), path, args).await
+    }
+
+    /// Delete the tagging of the given path.
+    ///
+    /// Removes all tags from the object. Deleting the tagging of an object
+    /// without tags succeeds.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::tagging`]. Services that
+    /// do not support object tagging return [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.delete_tagging("path/to/file").await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn delete_tagging(&self, path: &str) -> Result<()> {
+        let path = normalize_path(path);
+
+        Self::delete_tagging_inner(
+            self.context().clone(),
+            self.service().clone(),
+            path,
+            OpDeleteTagging::new(),
+        )
+        .await
+    }
+
+    async fn get_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpGetTagging,
+    ) -> Result<HashMap<String, String>> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::GetTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        let rp = srv.get_tagging(&ctx, &path, args).await?;
+        Ok(rp.into_tags())
+    }
+
+    async fn set_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpSetTagging,
+    ) -> Result<()> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::SetTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        srv.set_tagging(&ctx, &path, args).await?;
+        Ok(())
+    }
+
+    async fn delete_tagging_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        path: String,
+        args: OpDeleteTagging,
+    ) -> Result<()> {
+        if !validate_path(&path, EntryMode::FILE) {
+            return Err(Error::new(ErrorKind::IsADirectory, "path is a directory")
+                .with_operation(Operation::DeleteTagging)
+                .with_context("service", srv.info().scheme())
+                .with_context("path", path));
+        }
+
+        srv.delete_tagging(&ctx, &path, args).await?;
+        Ok(())
+    }
+
+    /// Set the lifecycle configuration of the storage.
+    ///
+    /// Replaces the entire lifecycle configuration; rules configured
+    /// out-of-band are lost. Read the current configuration with
+    /// [`Operator::get_lifecycle`] first when merging rules.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::LifecycleConfig;
+    /// # use opendal_core::LifecycleRule;
+    /// # use opendal_core::Expiration;
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let config = LifecycleConfig::new().with_rule(
+    ///     LifecycleRule::new()
+    ///         .with_id("expire-temp")
+    ///         .with_enabled(true)
+    ///         .with_prefix("temp/")
+    ///         .with_expiration(Expiration::after_days(7)),
+    /// );
+    /// op.set_lifecycle(config).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn set_lifecycle(&self, config: LifecycleConfig) -> Result<()> {
+        Self::set_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpSetLifecycle::new().with_config(config),
+        )
+        .await
+    }
+
+    /// Get the lifecycle configuration of the storage.
+    ///
+    /// Returns [`ErrorKind::NotFound`] when no lifecycle configuration exists.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// let config = op.get_lifecycle().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn get_lifecycle(&self) -> Result<LifecycleConfig> {
+        Self::get_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpGetLifecycle::new(),
+        )
+        .await
+    }
+
+    /// Delete the lifecycle configuration of the storage.
+    ///
+    /// Removing a non-existing lifecycle configuration succeeds.
+    ///
+    /// # Capability
+    ///
+    /// This operation requires [`crate::Capability::lifecycle`]. Services that
+    /// do not support lifecycle configuration return
+    /// [`ErrorKind::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use opendal_core::Operator;
+    /// # use opendal_core::Result;
+    /// # async fn test(op: Operator) -> Result<()> {
+    /// op.delete_lifecycle().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn delete_lifecycle(&self) -> Result<()> {
+        Self::delete_lifecycle_inner(
+            self.context().clone(),
+            self.service().clone(),
+            OpDeleteLifecycle::new(),
+        )
+        .await
+    }
+
+    async fn set_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpSetLifecycle,
+    ) -> Result<()> {
+        srv.set_lifecycle(&ctx, args).await?;
+        Ok(())
+    }
+
+    async fn get_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpGetLifecycle,
+    ) -> Result<LifecycleConfig> {
+        let rp = srv.get_lifecycle(&ctx, args).await?;
+        Ok(rp.into_config())
+    }
+
+    async fn delete_lifecycle_inner(
+        ctx: OperationContext,
+        srv: Servicer,
+        args: OpDeleteLifecycle,
+    ) -> Result<()> {
+        srv.delete_lifecycle(&ctx, args).await?;
         Ok(())
     }
 

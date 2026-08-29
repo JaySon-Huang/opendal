@@ -20,6 +20,7 @@
 //! By using ops, users can add more context for operation.
 
 use crate::BytesRange;
+use crate::LifecycleConfig;
 use crate::options;
 use crate::raw::*;
 
@@ -810,6 +811,7 @@ pub struct OpWrite {
     if_version_not_match: Option<String>,
     if_not_exists: bool,
     user_metadata: Option<HashMap<String, String>>,
+    tags: Option<HashMap<String, String>>,
 }
 
 impl OpWrite {
@@ -959,6 +961,21 @@ impl OpWrite {
     pub fn user_metadata(&self) -> Option<&HashMap<String, String>> {
         self.user_metadata.as_ref()
     }
+
+    /// Set the object tagging of the op.
+    ///
+    /// The tags are attached to the object on write and replace any existing
+    /// tag set. Check [`crate::Capability::write_with_tagging`] before using
+    /// this feature.
+    pub fn with_tags(mut self, tags: HashMap<String, String>) -> Self {
+        self.tags = Some(tags);
+        self
+    }
+
+    /// Get the object tagging from the op
+    pub fn tags(&self) -> Option<&HashMap<String, String>> {
+        self.tags.as_ref()
+    }
 }
 
 /// Arguments for `writer` operation.
@@ -1012,6 +1029,7 @@ impl From<options::WriteOptions> for (OpWrite, OpWriter) {
                 if_version_not_match: value.if_version_not_match,
                 if_not_exists: value.if_not_exists,
                 user_metadata: value.user_metadata,
+                tags: value.tags,
             },
             OpWriter { chunk: value.chunk },
         )
@@ -1249,5 +1267,98 @@ impl From<options::RestoreOptions> for OpRestore {
             version: value.version,
             if_not_exists: value.if_not_exists,
         }
+    }
+}
+
+/// Arguments for `get_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpGetTagging {}
+
+impl OpGetTagging {
+    /// Create a new `OpGetTagging`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Arguments for `set_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpSetTagging {
+    tags: HashMap<String, String>,
+}
+
+impl OpSetTagging {
+    /// Create a new `OpSetTagging`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the tags to attach to the object, replacing the existing tag set.
+    pub fn with_tags(mut self, tags: HashMap<String, String>) -> Self {
+        self.tags = tags;
+        self
+    }
+
+    /// Return the tags to attach to the object.
+    pub fn tags(&self) -> &HashMap<String, String> {
+        &self.tags
+    }
+}
+
+/// Arguments for `delete_tagging` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpDeleteTagging {}
+
+impl OpDeleteTagging {
+    /// Create a new `OpDeleteTagging`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Arguments for `set_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpSetLifecycle {
+    config: LifecycleConfig,
+}
+
+impl OpSetLifecycle {
+    /// Create a new `OpSetLifecycle`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the lifecycle configuration to store for the bucket, replacing the
+    /// existing configuration.
+    pub fn with_config(mut self, config: LifecycleConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Return the lifecycle configuration to store.
+    pub fn config(&self) -> &LifecycleConfig {
+        &self.config
+    }
+}
+
+/// Arguments for `get_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpGetLifecycle {}
+
+impl OpGetLifecycle {
+    /// Create a new `OpGetLifecycle`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Arguments for `delete_lifecycle` operation.
+#[derive(Debug, Clone, Default)]
+pub struct OpDeleteLifecycle {}
+
+impl OpDeleteLifecycle {
+    /// Create a new `OpDeleteLifecycle`.
+    pub fn new() -> Self {
+        Self::default()
     }
 }

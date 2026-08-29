@@ -148,6 +148,75 @@ impl Service for AwaitTreeAccessor {
             .await
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        self.inner
+            .get_tagging(ctx, path, args)
+            .instrument_await(format!("opendal::{}", Operation::GetTagging))
+            .await
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        self.inner
+            .set_tagging(ctx, path, args)
+            .instrument_await(format!("opendal::{}", Operation::SetTagging))
+            .await
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        self.inner
+            .delete_tagging(ctx, path, args)
+            .instrument_await(format!("opendal::{}", Operation::DeleteTagging))
+            .await
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.inner
+            .set_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::SetLifecycle))
+            .await
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.inner
+            .get_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::GetLifecycle))
+            .await
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.inner
+            .delete_lifecycle(ctx, args)
+            .instrument_await(format!("opendal::{}", Operation::DeleteLifecycle))
+            .await
+    }
+
     async fn stat(&self, ctx: &OperationContext, path: &str, args: OpStat) -> Result<RpStat> {
         self.inner
             .stat(ctx, path, args)

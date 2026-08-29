@@ -424,6 +424,87 @@ impl<I: LoggingInterceptor> Service for LoggingService<I> {
         result
     }
 
+    async fn get_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpGetTagging,
+    ) -> Result<RpGetTagging> {
+        self.log_start(Operation::GetTagging, &[("path", path)]);
+        let result = self.inner.get_tagging(ctx, path, args).await;
+        self.log_finish(
+            Operation::GetTagging,
+            &[("path", path)],
+            result.as_ref().err(),
+        );
+        result
+    }
+
+    async fn set_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpSetTagging,
+    ) -> Result<RpSetTagging> {
+        self.log_start(Operation::SetTagging, &[("path", path)]);
+        let result = self.inner.set_tagging(ctx, path, args).await;
+        self.log_finish(
+            Operation::SetTagging,
+            &[("path", path)],
+            result.as_ref().err(),
+        );
+        result
+    }
+
+    async fn delete_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        args: OpDeleteTagging,
+    ) -> Result<RpDeleteTagging> {
+        self.log_start(Operation::DeleteTagging, &[("path", path)]);
+        let result = self.inner.delete_tagging(ctx, path, args).await;
+        self.log_finish(
+            Operation::DeleteTagging,
+            &[("path", path)],
+            result.as_ref().err(),
+        );
+        result
+    }
+
+    async fn set_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpSetLifecycle,
+    ) -> Result<RpSetLifecycle> {
+        self.log_start(Operation::SetLifecycle, &[]);
+        let result = self.inner.set_lifecycle(ctx, args).await;
+        self.log_finish(Operation::SetLifecycle, &[], result.as_ref().err());
+        result
+    }
+
+    async fn get_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpGetLifecycle,
+    ) -> Result<RpGetLifecycle> {
+        self.log_start(Operation::GetLifecycle, &[]);
+        let result = self.inner.get_lifecycle(ctx, args).await;
+        self.log_finish(Operation::GetLifecycle, &[], result.as_ref().err());
+        result
+    }
+
+    async fn delete_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        args: OpDeleteLifecycle,
+    ) -> Result<RpDeleteLifecycle> {
+        self.log_start(Operation::DeleteLifecycle, &[]);
+        let result = self.inner.delete_lifecycle(ctx, args).await;
+        self.log_finish(Operation::DeleteLifecycle, &[], result.as_ref().err());
+        result
+    }
+
     fn list(&self, ctx: &OperationContext, path: &str, args: OpList) -> Result<Self::Lister> {
         self.log_start(Operation::List, &[("path", path)]);
         self.inner

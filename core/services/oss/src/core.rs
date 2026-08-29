@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use std::collections::HashMap;
 use std::fmt::Debug;
 
 use bytes::Bytes;
@@ -57,6 +58,8 @@ pub mod constants {
     pub const OSS_QUERY_VERSION_ID: &str = "versionId";
 
     pub const X_OSS_META_PREFIX: &str = "x-oss-meta-";
+
+    pub const X_OSS_TAGGING: &str = "x-oss-tagging";
 }
 
 pub struct OssCore {
@@ -218,6 +221,14 @@ impl OssCore {
                 }
                 req = req.header(format!("{X_OSS_META_PREFIX}{key}"), value)
             }
+        }
+
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_OSS_TAGGING),
+                format_tagging_header(tags),
+            );
         }
 
         Ok(req)
@@ -515,6 +526,152 @@ impl OssCore {
         self.send(ctx, req).await
     }
 
+    pub async fn oss_get_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let req = Request::get(&url);
+        let req = req
+            .extension(Operation::GetTagging)
+            .extension(ServiceOperation("GetObjectTagging"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_put_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+        tags: &HashMap<String, String>,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let content = quick_xml::se::to_string(&Tagging {
+            tag_set: TagSet {
+                tag: tags
+                    .iter()
+                    .map(|(key, value)| Tag {
+                        key: key.clone(),
+                        value: value.clone(),
+                    })
+                    .collect(),
+            },
+        })
+        .map_err(new_xml_serialize_error)?;
+
+        let mut req = Request::put(&url);
+        // Make sure content length has been set to avoid put with chunked encoding.
+        req = req.header(CONTENT_LENGTH, content.len());
+        // Set content-type to `application/xml` to avoid mixed with form post.
+        req = req.header(CONTENT_TYPE, "application/xml");
+
+        let req = req
+            .extension(Operation::SetTagging)
+            .extension(ServiceOperation("PutObjectTagging"));
+        let req = req
+            .body(Buffer::from(Bytes::from(content)))
+            .map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_delete_object_tagging(
+        &self,
+        ctx: &OperationContext,
+        path: &str,
+    ) -> Result<Response<Buffer>> {
+        let path = build_abs_path(&self.root, path);
+        let url = format!(
+            "{}/{}?tagging",
+            self.get_endpoint(false),
+            percent_encode_path(&path)
+        );
+
+        let req = Request::delete(&url);
+        let req = req
+            .extension(Operation::DeleteTagging)
+            .extension(ServiceOperation("DeleteObjectTagging"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_put_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+        config: &LifecycleConfig,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.get_endpoint(false));
+
+        let content = quick_xml::se::to_string(&build_lifecycle_input(config))
+            .map_err(new_xml_serialize_error)?;
+
+        let mut req = Request::put(&url);
+        // Make sure content length has been set to avoid put with chunked encoding.
+        req = req.header(CONTENT_LENGTH, content.len());
+        // Set content-type to `application/xml` to avoid mixed with form post.
+        req = req.header(CONTENT_TYPE, "application/xml");
+
+        let req = req
+            .extension(Operation::SetLifecycle)
+            .extension(ServiceOperation("PutBucketLifecycle"));
+        let req = req
+            .body(Buffer::from(Bytes::from(content)))
+            .map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_get_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.get_endpoint(false));
+
+        let req = Request::get(&url);
+        let req = req
+            .extension(Operation::GetLifecycle)
+            .extension(ServiceOperation("GetBucketLifecycle"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
+    pub async fn oss_delete_bucket_lifecycle(
+        &self,
+        ctx: &OperationContext,
+    ) -> Result<Response<Buffer>> {
+        let url = format!("{}/?lifecycle", self.get_endpoint(false));
+
+        let req = Request::delete(&url);
+        let req = req
+            .extension(Operation::DeleteLifecycle)
+            .extension(ServiceOperation("DeleteBucketLifecycle"));
+        let req = req.body(Buffer::new()).map_err(new_request_build_error)?;
+
+        let req = self.sign(ctx, req).await?;
+        self.send(ctx, req).await
+    }
+
     pub async fn oss_copy_object(
         &self,
         ctx: &OperationContext,
@@ -687,6 +844,15 @@ impl OssCore {
         if args.if_not_exists() {
             req = req.header(X_OSS_FORBID_OVERWRITE, "true");
         }
+
+        // Set object tagging header.
+        if let Some(tags) = args.tags() {
+            req = req.header(
+                HeaderName::from_static(constants::X_OSS_TAGGING),
+                format_tagging_header(tags),
+            );
+        }
+
         req = self.insert_sse_headers(req);
 
         let req = req
@@ -930,12 +1096,276 @@ pub struct ListObjectVersionsOutputDeleteMarker {
     pub last_modified: String,
 }
 
+/// Request of `PutObjectTagging` and response of `GetObjectTagging`.
+///
+/// ref: <https://www.alibabacloud.com/help/en/oss/developer-reference/getobjecttagging>
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename = "Tagging", rename_all = "PascalCase")]
+pub struct Tagging {
+    pub tag_set: TagSet,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct TagSet {
+    pub tag: Vec<Tag>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Tag {
+    pub key: String,
+    pub value: String,
+}
+
+/// Format tags into the value of the `x-oss-tagging` header.
+///
+/// Keys and values are URL-encoded, for example `key1=value1&key2=value2`.
+fn format_tagging_header(tags: &HashMap<String, String>) -> String {
+    let mut result = String::new();
+    for (idx, (key, value)) in tags.iter().enumerate() {
+        if idx > 0 {
+            result.push('&');
+        }
+        result.push_str(&percent_encode_path(key));
+        result.push('=');
+        result.push_str(&percent_encode_path(value));
+    }
+    result
+}
+
+/// Request of `PutBucketLifecycle`.
+///
+/// ref: <https://www.alibabacloud.com/help/en/oss/developer-reference/putbucketlifecycle>
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename = "LifecycleConfiguration", rename_all = "PascalCase")]
+pub struct LifecycleConfigurationInput {
+    pub rule: Vec<LifecycleRuleInput>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleRuleInput {
+    #[serde(rename = "ID", skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expiration: Option<LifecycleExpirationInput>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transition: Option<LifecycleTransitionInput>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleExpirationInput {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+}
+
+#[derive(Default, Debug, Serialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleTransitionInput {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_class: Option<String>,
+}
+
+/// Response of `GetBucketLifecycle`.
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename = "LifecycleConfiguration", rename_all = "PascalCase")]
+pub struct LifecycleConfigurationOutput {
+    pub rule: Vec<LifecycleRuleOutput>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleRuleOutput {
+    #[serde(rename = "ID")]
+    pub id: Option<String>,
+    pub status: Option<String>,
+    pub prefix: Option<String>,
+    pub expiration: Option<LifecycleExpirationOutput>,
+    pub transition: Option<LifecycleTransitionOutput>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleExpirationOutput {
+    pub days: Option<u64>,
+    pub date: Option<String>,
+}
+
+#[derive(Default, Debug, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct LifecycleTransitionOutput {
+    pub days: Option<u64>,
+    pub date: Option<String>,
+    pub storage_class: Option<String>,
+}
+
+/// Convert a [`LifecycleConfig`] into the `PutBucketLifecycle` request body.
+///
+/// OSS carries the rule prefix at the top level of the rule.
+fn build_lifecycle_input(config: &LifecycleConfig) -> LifecycleConfigurationInput {
+    LifecycleConfigurationInput {
+        rule: config
+            .rules()
+            .iter()
+            .map(|rule| LifecycleRuleInput {
+                id: rule.id().map(|id| id.to_string()),
+                status: if rule.enabled() {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                }
+                .to_string(),
+                prefix: rule.prefix().map(|prefix| prefix.to_string()),
+                expiration: rule
+                    .expiration()
+                    .map(|expiration| LifecycleExpirationInput {
+                        days: expiration.days(),
+                        date: expiration.date().map(|date| date.to_string()),
+                    }),
+                transition: rule
+                    .transition()
+                    .map(|transition| LifecycleTransitionInput {
+                        days: transition.days(),
+                        date: transition.date().map(|date| date.to_string()),
+                        storage_class: Some(transition.storage_class().to_string()),
+                    }),
+            })
+            .collect(),
+    }
+}
+
+/// Convert the `GetBucketLifecycle` output into a [`LifecycleConfig`].
+pub fn parse_lifecycle_config(output: LifecycleConfigurationOutput) -> Result<LifecycleConfig> {
+    let mut config = LifecycleConfig::new();
+    for rule in output.rule {
+        let mut r = LifecycleRule::new();
+        if let Some(id) = rule.id {
+            r = r.with_id(id);
+        }
+        r = r.with_enabled(rule.status.as_deref() == Some("Enabled"));
+        if let Some(prefix) = rule.prefix {
+            r = r.with_prefix(prefix);
+        }
+        if let Some(expiration) = rule.expiration {
+            if let Some(days) = expiration.days {
+                r = r.with_expiration(Expiration::after_days(days));
+            } else if let Some(date) = expiration.date {
+                let date: Timestamp = date.parse()?;
+                r = r.with_expiration(Expiration::at_date(date));
+            }
+        }
+        if let Some(transition) = rule.transition
+            && let Some(storage_class) = transition.storage_class
+        {
+            if let Some(days) = transition.days {
+                r = r.with_transition(Transition::after_days(days, storage_class));
+            } else if let Some(date) = transition.date {
+                let date: Timestamp = date.parse()?;
+                r = r.with_transition(Transition::at_date(date, storage_class));
+            }
+        }
+        config = config.with_rule(r);
+    }
+    Ok(config)
+}
+
 #[cfg(test)]
 mod tests {
     use bytes::Buf;
     use bytes::Bytes;
 
     use super::*;
+
+    #[test]
+    fn test_format_tagging_header() {
+        let mut tags = HashMap::new();
+        tags.insert("env".to_string(), "prod".to_string());
+        tags.insert("note".to_string(), "a&b=c d".to_string());
+
+        let value = format_tagging_header(&tags);
+        // HashMap iteration order is unstable, check each pair separately.
+        assert!(value.contains("env=prod"));
+        assert!(value.contains("note=a%26b%3Dc%20d"));
+        assert_eq!(value.split('&').count(), 2);
+    }
+
+    #[test]
+    fn test_tagging_xml_roundtrip() {
+        let tagging = Tagging {
+            tag_set: TagSet {
+                tag: vec![Tag {
+                    key: "env".to_string(),
+                    value: "prod".to_string(),
+                }],
+            },
+        };
+
+        let content = quick_xml::se::to_string(&tagging).expect("must succeed");
+        assert_eq!(
+            content,
+            "<Tagging><TagSet><Tag><Key>env</Key><Value>prod</Value></Tag></TagSet></Tagging>"
+        );
+
+        let parsed: Tagging = quick_xml::de::from_str(&content).expect("must succeed");
+        assert_eq!(parsed.tag_set.tag.len(), 1);
+        assert_eq!(parsed.tag_set.tag[0].key, "env");
+        assert_eq!(parsed.tag_set.tag[0].value, "prod");
+    }
+
+    #[test]
+    fn test_lifecycle_xml_roundtrip() {
+        let config = LifecycleConfig::new().with_rule(
+            LifecycleRule::new()
+                .with_id("expire-temp")
+                .with_enabled(true)
+                .with_prefix("temp/")
+                .with_expiration(Expiration::after_days(7)),
+        );
+
+        let content =
+            quick_xml::se::to_string(&build_lifecycle_input(&config)).expect("must succeed");
+        assert_eq!(
+            content,
+            "<LifecycleConfiguration><Rule><ID>expire-temp</ID><Status>Enabled</Status>\
+             <Prefix>temp/</Prefix><Expiration><Days>7</Days></Expiration></Rule>\
+             </LifecycleConfiguration>"
+        );
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_str(&content).expect("must succeed");
+        let parsed = parse_lifecycle_config(output).expect("must succeed");
+        assert_eq!(parsed, config);
+    }
+
+    #[test]
+    fn test_parse_lifecycle_config_transition() {
+        let content = r#"<LifecycleConfiguration><Rule><ID>transition-logs</ID>\
+            <Prefix>logs/</Prefix><Status>Enabled</Status>\
+            <Transition><Days>30</Days><StorageClass>Archive</StorageClass></Transition>\
+            </Rule></LifecycleConfiguration>"#;
+
+        let output: LifecycleConfigurationOutput =
+            quick_xml::de::from_str(content).expect("must succeed");
+        let config = parse_lifecycle_config(output).expect("must succeed");
+
+        assert_eq!(config.rules().len(), 1);
+        let rule = &config.rules()[0];
+        assert_eq!(rule.prefix(), Some("logs/"));
+        let transition = rule.transition().expect("transition must exist");
+        assert_eq!(transition.days(), Some(30));
+        assert_eq!(transition.storage_class(), "Archive");
+    }
 
     /// This example is from https://www.alibabacloud.com/help/zh/object-storage-service/latest/deletemultipleobjects
     #[test]

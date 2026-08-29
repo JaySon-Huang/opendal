@@ -142,6 +142,8 @@ pub struct Capability {
     pub write_with_if_not_exists: bool,
     /// Indicates if custom user metadata can be attached during write operations.
     pub write_with_user_metadata: bool,
+    /// Indicates if object tagging can be attached during write operations.
+    pub write_with_tagging: bool,
     /// Maximum size supported for multipart uploads.
     /// For example, AWS S3 supports up to 5GiB per part in multipart uploads.
     pub write_multi_max_size: Option<usize>,
@@ -199,6 +201,13 @@ pub struct Capability {
     pub restore_with_version: bool,
     /// Indicates if conditional restore operations using if-not-exists are supported.
     pub restore_with_if_not_exists: bool,
+
+    /// Indicates if object tagging operations (get/set/delete) are supported.
+    pub tagging: bool,
+
+    /// Indicates if bucket lifecycle configuration operations (set/get/delete)
+    /// are supported.
+    pub lifecycle: bool,
 
     /// Indicates if rename operations are supported.
     pub rename: bool,
